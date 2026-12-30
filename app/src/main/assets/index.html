@@ -15,6 +15,13 @@
 .cancel{background:#21172d;color:#c8b7d9;border:1px solid #49345a}.save-btn{background:linear-gradient(110deg,#9333ea,#c084fc);color:white;border:0;box-shadow:0 7px 20px #9333ea44}
 .close-modal{border:1px solid #54366d;background:#2b1a3b;color:#e9d5ff;border-radius:50%;width:35px;height:35px;font-size:20px}
 .kind-pill{display:inline-flex;align-items:center;gap:7px;background:#3b2055;color:#e9d5ff;border:1px solid #70439a;border-radius:30px;padding:7px 12px;font-size:12px;margin:6px 0 10px}
+
+.modal-backdrop{position:fixed;inset:0;z-index:30;background:#05020bdd;backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:20px}
+.modal-backdrop.open{display:flex}
+.modal{width:100%;max-width:440px;background:linear-gradient(150deg,#2b1740,#100a19 75%);border:1px solid #a855f7;border-radius:26px;padding:22px;box-shadow:0 0 42px #a855f744,0 22px 80px #000b}
+.modal-kicker{font-size:10px;letter-spacing:2px;color:#d8b4fe;font-weight:800}.modal h3{font-size:23px;margin:8px 0 4px}.modal-sub{font-size:13px;color:var(--muted);margin:0 0 17px}
+.modal-label{display:block;color:#d8b4fe;font-size:12px;font-weight:700;margin:12px 0 7px}.modal-input{width:100%;border:1px solid #68408a;border-radius:14px;background:linear-gradient(135deg,#100b19,#21132e);color:white;padding:15px;font:inherit;outline:none}.modal-input:focus{border-color:#d8b4fe;box-shadow:0 0 0 3px #a855f733}
+.modal-actions{display:flex;gap:10px;margin-top:18px}.modal-actions button{flex:1;padding:13px;border-radius:14px;font:700 14px system-ui}.modal-cancel{border:1px solid #49345a;background:#21172d;color:#d2c2df}.modal-save{border:0;background:linear-gradient(110deg,#9333ea,#c084fc);color:white;box-shadow:0 7px 20px #9333ea55}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand"><span class="crown">♛</span>To Do <span>List</span></div><button class="btn" onclick="show('settings')">⚙</button></header>
 <section id="home" class="page active"><div class="hero"><div class="herohead"><div><div class="muted">TODAY'S PROGRESS</div><div class="progress" id="percent">0%</div></div><div style="font-size:42px;color:#c084fc">✓</div></div><div class="muted" id="count">0 of 0 tasks completed</div><div class="bar"><span id="bar" style="width:0%"></span></div></div>
@@ -34,10 +41,25 @@ function toggle(id){let t=tasks.find(x=>x.id===id);if(t)t.done=!t.done;save()}
 function taskHtml(t){let when=[t.date,t.time].filter(Boolean).join(' · ');return '<div class="task '+(t.done?'done':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' onchange="toggle('+t.id+')"><label>'+esc(t.name)+(when?'<small style="display:block;color:var(--muted);font-size:11px;margin-top:3px">'+esc(when)+'</small>':'')+'</label><button class="btn" onclick="removeTask('+t.id+')">×</button></div>'}
 function removeTask(id){tasks=tasks.filter(x=>x.id!==id);save()}
 function addGoal(){openEntry('goal')}
-function setGoal(id){let g=goals.find(x=>x.id===id),v=prompt('Progress (0–100)',g.progress);if(v===null)return;g.progress=Math.max(0,Math.min(100,Number(v)||0));save()}
+let entryMode='task',entryCat='daily',entryGoalId=null;
+function openEntry(mode,cat='daily',goalId=null){
+ entryMode=mode;entryCat=cat;entryGoalId=goalId;
+ const wrap=document.getElementById('entryModal'),name=document.getElementById('entryName'),progress=document.getElementById('entryProgress'),label=document.getElementById('entryLabel'),title=document.getElementById('entryTitle'),sub=document.getElementById('entrySub'),kicker=document.getElementById('entryKicker'),saveBtn=document.getElementById('entrySave');
+ name.style.display=mode==='progress'?'none':'block';label.style.display=mode==='progress'?'none':'block';progress.style.display=mode==='progress'?'block':'none';document.getElementById('progressLabel').style.display=mode==='progress'?'block':'none';
+ if(mode==='goal'){kicker.textContent='PERSONAL GROWTH';title.textContent='Create a goal';sub.textContent='Give something important your attention.';label.textContent='Goal name';name.placeholder='What do you want to achieve?';saveBtn.textContent='＋ Create goal'}
+ else if(mode==='progress'){const g=goals.find(x=>x.id===goalId);kicker.textContent='GOAL TRACKER';title.textContent='Update progress';sub.textContent=g?g.name:'Keep going';progress.value=g?g.progress:0;saveBtn.textContent='Save progress'}
+ else{const m=cat==='mika';kicker.textContent=m?'MIKA’S ORDERS':'DAILY PLANNER';title.textContent=m?'Add an order':'Add a task';sub.textContent=m?'Record the next order in your list.':'One step at a time.';label.textContent=m?'Order':'Task name';name.placeholder=m?'Enter the order...':'What needs to get done?';saveBtn.textContent=m?'＋ Add order':'＋ Add task'}
+ wrap.classList.add('open');if(mode!=='progress'){name.value='';setTimeout(()=>name.focus(),100)}
+}
+function closeEntry(){document.getElementById('entryModal').classList.remove('open')}
+function saveEntry(e){e.preventDefault();if(entryMode==='progress'){const g=goals.find(x=>x.id===entryGoalId);if(g)g.progress=Math.max(0,Math.min(100,Number(document.getElementById('entryProgress').value)||0))}
+ else{const n=document.getElementById('entryName').value.trim();if(!n)return;if(entryMode==='goal')goals.push({id:Date.now(),name:n,progress:0});else tasks.push({id:Date.now(),name:n,cat:entryCat,done:false,created:new Date().toISOString()})}
+ closeEntry();save()}
+
+function setGoal(id){openEntry('progress','daily',id)}
 function render(){let daily=tasks.filter(t=>t.cat==='daily'),mika=tasks.filter(t=>t.cat==='mika'),done=daily.filter(t=>t.done).length,p=daily.length?Math.round(done/daily.length*100):0;document.getElementById('percent').textContent=p+'%';document.getElementById('count').textContent=done+' of '+daily.length+' tasks completed';document.getElementById('bar').style.width=p+'%';document.getElementById('completed').textContent=done;document.getElementById('remaining').textContent=daily.length-done;document.getElementById('homeTasks').innerHTML=daily.length?daily.map(taskHtml).join(''):'<div class="empty">No tasks yet. Add your first task ♡</div>';document.getElementById('mikaTasks').innerHTML=mika.length?mika.map(taskHtml).join(''):'<div class="empty">No orders yet.</div>';document.getElementById('scheduleList').innerHTML=tasks.map(t=>taskHtml(t)).join('')||'<div class="empty">Your schedule is empty.</div>';document.getElementById('goalsList').innerHTML=goals.map(g=>'<div class="goal" onclick="setGoal('+g.id+')"><div class="row"><b>'+esc(g.name)+'</b><span class="tag">'+g.progress+'%</span></div><div class="bar"><span style="width:'+g.progress+'%"></span></div><small>Tap to update progress</small></div>').join('')||'<div class="empty">Add a goal to start tracking your progress.</div>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function backup(){let b=new Blob([JSON.stringify({tasks,goals},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='todo-list-backup.json';a.click();URL.revokeObjectURL(a.href)}
 function resetData(){if(confirm('Delete all tasks and goals?')){tasks=[];goals=[];save()}}
 render();
-</script></body></html>
+</script><div class="modal-backdrop" id="entryModal" onclick="if(event.target===this)closeEntry()"><div class="modal" role="dialog" aria-modal="true"><div class="modal-kicker" id="entryKicker">DAILY PLANNER</div><h3 id="entryTitle">Add a task</h3><p class="modal-sub" id="entrySub">One step at a time.</p><form onsubmit="saveEntry(event)"><label class="modal-label" id="entryLabel" for="entryName">Task name</label><input id="entryName" class="modal-input" maxlength="100" placeholder="What needs to get done?" required><label class="modal-label" id="progressLabel" for="entryProgress" style="display:none">Progress (0–100%)</label><input id="entryProgress" class="modal-input" type="number" min="0" max="100" value="0" style="display:none"><div class="modal-actions"><button type="button" class="modal-cancel" onclick="closeEntry()">Cancel</button><button type="submit" class="modal-save" id="entrySave">＋ Add task</button></div></form></div></div></body></html>
